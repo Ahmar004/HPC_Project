@@ -1,0 +1,37 @@
+digraph {
+	graph [fontname=Arial, ranksep=0.25, nodesep=0.125];
+	node [fontname=Arial, shape=box, style=filled, fontcolor=white, width=0, height=0];
+	edge [fontname=Arial];
+	1 [label="main\n100.00%\n(0.00%)", color="#ff0000", fontcolor="#ffffff", fontsize="10.00"];
+	1 -> 2 [label="85.03%\n9×", color="#e88d04", fontcolor="#e88d04", fontsize="10.00", penwidth="3.40", labeldistance="3.40", arrowsize="0.92"];
+	1 -> 7 [label="14.97%\n1×", color="#0c5586", fontcolor="#0c5586", fontsize="10.00", penwidth="0.60", labeldistance="0.60", arrowsize="0.39"];
+	2 [label="KLTTrackFeatures\n85.03%\n(0.00%)\n9×", color="#e88d04", fontcolor="#ffffff", fontsize="10.00"];
+	2 -> 3 [label="71.43%\n2410×", color="#b7d406", fontcolor="#b7d406", fontsize="10.00", penwidth="2.86", labeldistance="2.86", arrowsize="0.85"];
+	2 -> 12 [label="9.07%\n20×", color="#0d367e", fontcolor="#0d367e", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	2 -> 13 [label="2.27%\n10×", color="#0d1676", fontcolor="#0d1676", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	2 -> 14 [label="2.27%\n10×", color="#0d1676", fontcolor="#0d1676", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	3 [label="_trackFeature\n71.43%\n(0.00%)\n2410×", color="#b7d406", fontcolor="#ffffff", fontsize="10.00"];
+	3 -> 5 [label="39.60%\n6235×", color="#0ba74c", fontcolor="#0ba74c", fontsize="10.00", penwidth="1.58", labeldistance="1.58", arrowsize="0.63"];
+	3 -> 6 [label="17.55%\n8645×", color="#0c648a", fontcolor="#0c648a", fontsize="10.00", penwidth="0.70", labeldistance="0.70", arrowsize="0.42"];
+	3 -> 9 [label="14.29%\n6235×", color="#0c5185", fontcolor="#0c5185", fontsize="10.00", penwidth="0.57", labeldistance="0.57", arrowsize="0.38"];
+	4 [label="_interpolate\n42.86%\n(42.86%)\n2069270×", color="#0aac39", fontcolor="#ffffff", fontsize="10.00"];
+	5 [label="_computeGradientSum\n39.60%\n(14.29%)\n6235×", color="#0ba74c", fontcolor="#ffffff", fontsize="10.00"];
+	5 -> 4 [label="25.31%\n1222060×", color="#0c9492", fontcolor="#0c9492", fontsize="10.00", penwidth="1.01", labeldistance="1.01", arrowsize="0.50"];
+	6 [label="_computeIntensityDifference\n17.55%\n(0.00%)\n8645×", color="#0c648a", fontcolor="#ffffff", fontsize="10.00"];
+	6 -> 4 [label="17.55%\n847210×", color="#0c648a", fontcolor="#0c648a", fontsize="10.00", penwidth="0.70", labeldistance="0.70", arrowsize="0.42"];
+	7 [label="KLTSelectGoodFeatures\n14.97%\n(0.00%)\n1×", color="#0c5586", fontcolor="#ffffff", fontsize="10.00"];
+	7 -> 8 [label="14.97%\n1×", color="#0c5586", fontcolor="#0c5586", fontsize="10.00", penwidth="0.60", labeldistance="0.60", arrowsize="0.39"];
+	8 [label="_KLTSelectGoodFeatures\n14.97%\n(14.29%)\n1×", color="#0c5586", fontcolor="#ffffff", fontsize="10.00"];
+	8 -> 12 [label="0.45%\n1×", color="#0d0f73", fontcolor="#0d0f73", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	8 -> 13 [label="0.23%\n1×", color="#0d0e73", fontcolor="#0d0e73", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	9 [label="_compute2by1ErrorVector\n14.29%\n(14.29%)\n6235×", color="#0c5185", fontcolor="#ffffff", fontsize="10.00"];
+	10 [label="_convolveImageVert\n14.29%\n(14.29%)\n63×", color="#0c5185", fontcolor="#ffffff", fontsize="10.00"];
+	11 [label="_convolveSeparate\n14.29%\n(0.00%)\n63×", color="#0c5185", fontcolor="#ffffff", fontsize="10.00"];
+	11 -> 10 [label="14.29%\n63×", color="#0c5185", fontcolor="#0c5185", fontsize="10.00", penwidth="0.57", labeldistance="0.57", arrowsize="0.38"];
+	12 [label="_KLTComputeGradients\n9.52%\n(0.00%)\n21×", color="#0d387f", fontcolor="#ffffff", fontsize="10.00"];
+	12 -> 11 [label="9.52%\n42×", color="#0d387f", fontcolor="#0d387f", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	13 [label="_KLTComputeSmoothedImage\n4.76%\n(0.00%)\n21×", color="#0d2179", fontcolor="#ffffff", fontsize="10.00"];
+	13 -> 11 [label="4.76%\n21×", color="#0d2179", fontcolor="#0d2179", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+	14 [label="_KLTComputePyramid\n2.27%\n(0.00%)\n10×", color="#0d1676", fontcolor="#ffffff", fontsize="10.00"];
+	14 -> 13 [label="2.27%\n10×", color="#0d1676", fontcolor="#0d1676", fontsize="10.00", penwidth="0.50", labeldistance="0.50", arrowsize="0.35"];
+}
