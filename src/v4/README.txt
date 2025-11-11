@@ -1,0 +1,17 @@
+////////// github flow //////////
+//make changes in v4
+something
+
+// Stage and commit your changes
+git add src/v4/
+git commit -m "Implement v4 changes"
+
+// Push your branch to GitHub
+git push -u origin implement-v4
+
+// Merge into main
+git checkout main
+git pull origin main
+git merge implement-v4
+
+////////////////////////////////
