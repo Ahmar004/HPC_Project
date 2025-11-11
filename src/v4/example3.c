@@ -1,5 +1,5 @@
 /**********************************************************************
-Finds the 150 best features in an image and tracks them through the 
+Finds the 150 best features in an image and tracks them through the
 next two images.  The sequential mode is set in order to speed
 processing.  The features are stored in a feature table, which is then
 saved to a text file; each feature list is also written to a PPM file.
@@ -32,16 +32,17 @@ int main()
   ft = KLTCreateFeatureTable(nFrames, nFeatures);
   tc->sequentialMode = TRUE;
   tc->writeInternalImages = FALSE;
-  tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
- 
+  tc->affineConsistencyCheck = -1; /* set this to 2 to turn on affine consistency check */
+
   img1 = pgmReadFile("../../data/size1x/img0.pgm", NULL, &ncols, &nrows);
-  img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
+  img2 = (unsigned char *)malloc(ncols * nrows * sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
   KLTStoreFeatureList(fl, ft, 0);
   KLTWriteFeatureListToPPM(fl, img1, ncols, nrows, "outputs/feat0.ppm");
 
-  for (i = 1 ; i < nFrames ; i++)  {
+  for (i = 1; i < nFrames; i++)
+  {
     sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
@@ -63,4 +64,3 @@ int main()
 
   return 0;
 }
-
