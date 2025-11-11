@@ -39,7 +39,7 @@ int main()
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
   KLTStoreFeatureList(fl, ft, 0);
-  KLTWriteFeatureListToPPM(fl, img1, ncols, nrows, "feat0.ppm");
+  KLTWriteFeatureListToPPM(fl, img1, ncols, nrows, "outputs/feat0.ppm");
 
   for (i = 1 ; i < nFrames ; i++)  {
     sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
