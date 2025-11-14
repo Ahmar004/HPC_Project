@@ -1,6 +1,7 @@
 ######################################################################
 # Choose your favorite C compiler
-CC = gcc
+#CC = gcc
+CC = nvc
 
 ######################################################################
 # -DNDEBUG prevents the assert() statements from being included in the code.
@@ -12,7 +13,7 @@ FLAG1 = -DNDEBUG
 
 ######################################################################
 # Add C flags here.
-CFLAGS = $(FLAG1) $(FLAG2)
+CFLAGS = -acc -cuda -O3 $(FLAG1) $(FLAG2)
 
 ######################################################################
 EXAMPLES = example3.c
@@ -40,5 +41,7 @@ depend:
 
 clean:
 	rm -f *.o *.a $(EXAMPLES:.c=) *.tar *.tar.gz libklt.a \
-	      outputs/feat*.ppm outputs/features.ft outputs/features.txt
+	      cpu_outputs/feat*.ppm cpu_outputs/features.ft cpu_outputs/features.txt \
+			gpu_outputs/feat*.ppm gpu_outputs/features.ft gpu_outputs/features.txt
+
 
