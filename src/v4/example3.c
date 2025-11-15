@@ -11,10 +11,12 @@ saved to a text file; each feature list is also written to a PPM file.
 #include "klt.h"
 
 #include <time.h> // for clock_t
+
+#ifdef GPU_CODE_ONLY
 #include <cuda_runtime.h> // for cuda events
+#endif
 
-/* #define REPLACE */
-
+//////////////////// RUN CPU //////////////////// 
 float RunOnCPU()
 {
   unsigned char *img1, *img2;
@@ -47,14 +49,10 @@ float RunOnCPU()
     sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
-#ifdef REPLACE
-    KLTReplaceLostFeatures(tc, img2, ncols, nrows, fl);
-#endif
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "cpu_outputs/feat%d.ppm", i);
     //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
-
   // ==================== End Timer ====================
   clock_t end = clock();
   float CPUTime = (double)(end - start) / CLOCKS_PER_SEC;
@@ -71,6 +69,8 @@ float RunOnCPU()
   return CPUTime;
 }
 
+//////////////////// RUN GPU ////////////////////
+#ifdef GPU_CODE_ONLY
 float RunOnGPU()
 {
   unsigned char *img1, *img2;
@@ -101,21 +101,14 @@ float RunOnGPU()
   cudaEventCreate(&stop);
   // ==================== Start Timer ====================
   cudaEventRecord(start, 0);
-//#pragma acc data copyin(img1[0:ncols*nrows], img2[0:ncols*nrows]) copy(fl[0:nFeatures])
-//#pragma acc parallel loop
-{
   for (i = 1 ; i < nFrames ; i++)  {
     sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
-#ifdef REPLACE
-    KLTReplaceLostFeatures(tc, img2, ncols, nrows, fl);
-#endif
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "gpu_outputs/feat%d.ppm", i);
     //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
-}
   // ==================== Stop Timer ====================
   cudaEventRecord(stop, 0);
   cudaEventSynchronize(stop);
@@ -135,14 +128,32 @@ float RunOnGPU()
 
   return GPUTime;
 }
+#endif
 
 int main()
 {
-  float cpuTime = RunOnCPU();
+  #ifdef GPU_CODE_ONLY
   float gpuTime = RunOnGPU();
-
+  
+  float cpuTime = 0;
+  FILE *f = fopen("cpu_time.txt", "r");
+  fscanf(f, "%f", &cpuTime);
+  fclose(f);
+  
   printf("CPU Time: %f\n", cpuTime);
   printf("GPU Time: %f\n", gpuTime);
+  printf("Speedup: %f\n", cpuTime / gpuTime);
 
+  #else
+  float cpuTime = RunOnCPU();
+  printf("CPU Time: %f\n", cpuTime);
+
+  FILE *f = fopen("cpu_time.txt", "w");
+  fprintf(f, "%f\n", cpuTime);
+  fclose(f);
+  #endif
+  
+  //printf("Speedup: %f\n", cpuTime / gpuTime);
+  
   return 0;
 }
