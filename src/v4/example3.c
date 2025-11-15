@@ -16,6 +16,7 @@ saved to a text file; each feature list is also written to a PPM file.
 #include <cuda_runtime.h> // for cuda events
 #endif
 
+//////////////////// RUN CPU //////////////////// 
 float RunOnCPU()
 {
   unsigned char *img1, *img2;
@@ -68,6 +69,7 @@ float RunOnCPU()
   return CPUTime;
 }
 
+//////////////////// RUN GPU ////////////////////
 #ifdef GPU_CODE_ONLY
 float RunOnGPU()
 {
@@ -131,7 +133,6 @@ float RunOnGPU()
 
 int main()
 {
-
   #ifdef GPU_CODE_ONLY
   float gpuTime = RunOnGPU();
   
