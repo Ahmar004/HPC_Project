@@ -314,4 +314,3 @@ void _KLTComputeSmoothedImage(
 }
 
 
-

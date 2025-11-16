@@ -51,7 +51,7 @@ float RunOnCPU()
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "cpu_outputs/feat%d.ppm", i);
-    //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
+    KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
   // ==================== End Timer ====================
   clock_t end = clock();
@@ -153,8 +153,6 @@ int main()
   fprintf(f, "%f\n", cpuTime);
   fclose(f);
   #endif
-  
-  //printf("Speedup: %f\n", cpuTime / gpuTime);
-  
+    
   return 0;
 }
