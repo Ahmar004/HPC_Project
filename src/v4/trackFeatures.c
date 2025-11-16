@@ -1527,5 +1527,3 @@ void KLTTrackFeatures(
 	}
 
 }
-
-
