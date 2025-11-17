@@ -11,12 +11,10 @@ saved to a text file; each feature list is also written to a PPM file.
 #include "klt.h"
 
 #include <time.h> // for clock_t
-
-#ifdef GPU_CODE_ONLY
 #include <cuda_runtime.h> // for cuda events
-#endif
 
-//////////////////// RUN CPU //////////////////// 
+/* #define REPLACE */
+
 float RunOnCPU()
 {
   unsigned char *img1, *img2;
@@ -35,7 +33,7 @@ float RunOnCPU()
   tc->writeInternalImages = FALSE;
   tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
  
-  img1 = pgmReadFile("../../data/size3x/img0.pgm", NULL, &ncols, &nrows);
+  img1 = pgmReadFile("../../data/size1x/img0.pgm", NULL, &ncols, &nrows);
   img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
@@ -46,13 +44,17 @@ float RunOnCPU()
   clock_t start = clock();
 
   for (i = 1 ; i < nFrames ; i++)  {
-    sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
+    sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
+#ifdef REPLACE
+    KLTReplaceLostFeatures(tc, img2, ncols, nrows, fl);
+#endif
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "cpu_outputs/feat%d.ppm", i);
-    KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
+    //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
+
   // ==================== End Timer ====================
   clock_t end = clock();
   float CPUTime = (double)(end - start) / CLOCKS_PER_SEC;
@@ -69,8 +71,6 @@ float RunOnCPU()
   return CPUTime;
 }
 
-//////////////////// RUN GPU ////////////////////
-#ifdef GPU_CODE_ONLY
 float RunOnGPU()
 {
   unsigned char *img1, *img2;
@@ -101,7 +101,9 @@ float RunOnGPU()
   cudaEventCreate(&stop);
   // ==================== Start Timer ====================
   cudaEventRecord(start, 0);
-
+//#pragma acc data copyin(img1[0:ncols*nrows], img2[0:ncols*nrows]) copy(fl[0:nFeatures])
+//#pragma acc parallel loop
+{
   for (i = 1 ; i < nFrames ; i++)  {
     sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
@@ -110,6 +112,7 @@ float RunOnGPU()
     sprintf(fnameout, "gpu_outputs/feat%d.ppm", i);
     //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
+}
   // ==================== Stop Timer ====================
   cudaEventRecord(stop, 0);
   cudaEventSynchronize(stop);
@@ -149,10 +152,13 @@ int main()
   float cpuTime = RunOnCPU();
   printf("CPU Time: %f\n", cpuTime);
 
-  FILE *f = fopen("cpu_time.txt", "w");
-  fprintf(f, "%f\n", cpuTime);
-  fclose(f);
-  #endif
-    
+int main()
+{
+  float cpuTime = RunOnCPU();
+  float gpuTime = RunOnGPU();
+
+  printf("CPU Time: %f\n", cpuTime);
+  printf("GPU Time: %f\n", gpuTime);
+
   return 0;
 }
