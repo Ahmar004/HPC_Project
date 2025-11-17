@@ -35,7 +35,7 @@ float RunOnCPU()
   tc->writeInternalImages = FALSE;
   tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
  
-  img1 = pgmReadFile("../../data/size1x/img0.pgm", NULL, &ncols, &nrows);
+  img1 = pgmReadFile("../../data/size3x/img0.pgm", NULL, &ncols, &nrows);
   img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
@@ -46,12 +46,12 @@ float RunOnCPU()
   clock_t start = clock();
 
   for (i = 1 ; i < nFrames ; i++)  {
-    sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
+    sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "cpu_outputs/feat%d.ppm", i);
-    //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
+    KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
   // ==================== End Timer ====================
   clock_t end = clock();
@@ -89,7 +89,7 @@ float RunOnGPU()
   tc->writeInternalImages = FALSE;
   tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
  
-  img1 = pgmReadFile("../../data/size1x/img0.pgm", NULL, &ncols, &nrows);
+  img1 = pgmReadFile("../../data/size3x/img0.pgm", NULL, &ncols, &nrows);
   img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
@@ -102,7 +102,7 @@ float RunOnGPU()
   // ==================== Start Timer ====================
   cudaEventRecord(start, 0);
   for (i = 1 ; i < nFrames ; i++)  {
-    sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
+    sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
     KLTStoreFeatureList(fl, ft, i);
@@ -152,8 +152,6 @@ int main()
   fprintf(f, "%f\n", cpuTime);
   fclose(f);
   #endif
-  
-  //printf("Speedup: %f\n", cpuTime / gpuTime);
-  
+    
   return 0;
 }

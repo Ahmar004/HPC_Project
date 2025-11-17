@@ -1,19 +1,19 @@
-######################################################################
+###############################
 # Choose your favorite C compiler
 CC = nvc
 
-######################################################################
+###############################
 # -DNDEBUG prevents the assert() statements from being included in the code.
 FLAG1 = -DNDEBUG
 
-######################################################################
+###############################
 # Add C flags here
 
 CFLAGS_CPU = -O3 $(FLAG1) $(FLAG2)
 
 CFLAGS_GPU = -DGPU_CODE_ONLY -acc -cuda -O3 $(FLAG1) $(FLAG2)
 
-######################################################################
+###############################
 EXAMPLES = example3.c
 ARCH = convolve.c error.c pnmio.c pyramid.c selectGoodFeatures.c \
        storeFeatures.c trackFeatures.c klt.c klt_util.c writeFeatures.c
