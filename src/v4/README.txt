@@ -1,3 +1,9 @@
+////////// How to compile //////////
+make clean
+make all (or "make cpu" and "make gpu" separately)
+./example_cpu (run this first to get updated cpu run time)
+./example_gpu
+
 ////////// github flow //////////
 //make changes in v4
 something
