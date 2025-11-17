@@ -89,7 +89,7 @@ float RunOnGPU()
   tc->writeInternalImages = FALSE;
   tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
  
-  img1 = pgmReadFile("../../data/size1x/img0.pgm", NULL, &ncols, &nrows);
+  img1 = pgmReadFile("../../data/size3x/img0.pgm", NULL, &ncols, &nrows);
   img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
@@ -105,12 +105,9 @@ float RunOnGPU()
 //#pragma acc parallel loop
 {
   for (i = 1 ; i < nFrames ; i++)  {
-    sprintf(fnamein, "../../data/size1x/img%d.pgm", i);
+    sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
-#ifdef REPLACE
-    KLTReplaceLostFeatures(tc, img2, ncols, nrows, fl);
-#endif
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "gpu_outputs/feat%d.ppm", i);
     //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
@@ -135,6 +132,25 @@ float RunOnGPU()
 
   return GPUTime;
 }
+#endif
+
+int main()
+{
+  #ifdef GPU_CODE_ONLY
+  float gpuTime = RunOnGPU();
+  
+  float cpuTime = 0;
+  FILE *f = fopen("cpu_time.txt", "r");
+  fscanf(f, "%f", &cpuTime);
+  fclose(f);
+  
+  printf("CPU Time: %f\n", cpuTime);
+  printf("GPU Time: %f\n", gpuTime);
+  printf("Speedup: %f\n", cpuTime / gpuTime);
+
+  #else
+  float cpuTime = RunOnCPU();
+  printf("CPU Time: %f\n", cpuTime);
 
 int main()
 {

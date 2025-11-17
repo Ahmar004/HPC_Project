@@ -132,6 +132,10 @@ void _KLTGetKernelWidths(
 
 /*********************************************************************
  * _convolveImageHoriz
+ * 
+ * OpenACC-optimized: Parallelizes over rows (j loop) since each row
+ * is independent. Converts pointer arithmetic to array indexing for
+ * GPU compatibility. Kernel data is copied to GPU via present clause.
  */
 
 static void _convolveImageHoriz(
@@ -139,13 +143,19 @@ static void _convolveImageHoriz(
   ConvolutionKernel kernel,
   _KLT_FloatImage imgout)
 {
-  float *ptrrow = imgin->data;           /* Points to row's first pixel */
-  register float *ptrout = imgout->data, /* Points to next output pixel */
-    *ppp;
-  register float sum;
   register int radius = kernel.width / 2;
   register int ncols = imgin->ncols, nrows = imgin->nrows;
   register int i, j, k;
+  int kernel_width = kernel.width;
+  float *imgin_data = imgin->data;
+  float *imgout_data = imgout->data;
+  
+#ifdef _OPENACC
+  /* Extract kernel data to local array to avoid partial struct copy issue (GPU only) */
+  float kernel_data[MAX_KERNEL_WIDTH];
+  for (i = 0; i < kernel_width; i++)
+    kernel_data[i] = kernel.data[i];
+#endif
 
   /* Kernel width must be odd */
   assert(kernel.width % 2 == 1);
@@ -157,9 +167,47 @@ static void _convolveImageHoriz(
   assert(imgout->ncols >= imgin->ncols);
   assert(imgout->nrows >= imgin->nrows);
 
-  /* For each row, do ... */
+#ifdef _OPENACC
+  /* GPU version: Parallelize over rows - each row is independent */
+  /* Copy image and kernel data to GPU */
+  /* copyin: input image (read-only), copy: output image (read-write) */
+  /* OpenACC runtime optimizes: if data already present from parent data region, no copy occurs */
+#pragma acc parallel loop copyin(imgin_data[0:ncols*nrows], \
+                                 kernel_data[0:kernel_width], \
+                                 kernel_width, radius) \
+                                 copy(imgout_data[0:ncols*nrows]) \
+    private(i, j, k)
   for (j = 0 ; j < nrows ; j++)  {
+    register float sum;
+    int row_offset = j * ncols;
 
+    /* Zero leftmost columns */
+    for (i = 0 ; i < radius ; i++)
+      imgout_data[row_offset + i] = 0.0f;
+
+    /* Convolve middle columns with kernel */
+    /* Each column can be processed independently within the row */
+    for (i = radius ; i < ncols - radius ; i++)  {
+      sum = 0.0f;
+      /* Inner convolution loop - sequential reduction over kernel */
+      for (k = kernel_width - 1 ; k >= 0 ; k--) {
+        int src_idx = row_offset + i - radius + (kernel_width - 1 - k);
+        sum += imgin_data[src_idx] * kernel_data[k];
+      }
+      imgout_data[row_offset + i] = sum;
+    }
+
+    /* Zero rightmost columns */
+    for (i = ncols - radius ; i < ncols ; i++)
+      imgout_data[row_offset + i] = 0.0f;
+  }
+#else
+  /* CPU version: Original efficient pointer-based code */
+  float *ptrrow = imgin_data;
+  register float *ptrout = imgout_data, *ppp;
+  register float sum;
+
+  for (j = 0 ; j < nrows ; j++)  {
     /* Zero leftmost columns */
     for (i = 0 ; i < radius ; i++)
       *ptrout++ = 0.0;
@@ -168,7 +216,7 @@ static void _convolveImageHoriz(
     for ( ; i < ncols - radius ; i++)  {
       ppp = ptrrow + i - radius;
       sum = 0.0;
-      for (k = kernel.width-1 ; k >= 0 ; k--)
+      for (k = kernel_width - 1 ; k >= 0 ; k--)
         sum += *ppp++ * kernel.data[k];
       *ptrout++ = sum;
     }
@@ -179,11 +227,17 @@ static void _convolveImageHoriz(
 
     ptrrow += ncols;
   }
+#endif
 }
 
 
 /*********************************************************************
  * _convolveImageVert
+ * 
+ * OpenACC-optimized: Parallelizes over columns (i loop) since each
+ * column is independent. Converts pointer arithmetic to array indexing
+ * for GPU compatibility. Memory access is strided (ncols apart) which
+ * is handled efficiently by GPU coalescing.
  */
 
 static void _convolveImageVert(
@@ -191,13 +245,19 @@ static void _convolveImageVert(
   ConvolutionKernel kernel,
   _KLT_FloatImage imgout)
 {
-  float *ptrcol = imgin->data;            /* Points to row's first pixel */
-  register float *ptrout = imgout->data,  /* Points to next output pixel */
-    *ppp;
-  register float sum;
   register int radius = kernel.width / 2;
   register int ncols = imgin->ncols, nrows = imgin->nrows;
   register int i, j, k;
+  int kernel_width = kernel.width;
+  float *imgin_data = imgin->data;
+  float *imgout_data = imgout->data;
+  
+#ifdef _OPENACC
+  /* Extract kernel data to local array to avoid partial struct copy issue (GPU only) */
+  float kernel_data[MAX_KERNEL_WIDTH];
+  for (i = 0; i < kernel_width; i++)
+    kernel_data[i] = kernel.data[i];
+#endif
 
   /* Kernel width must be odd */
   assert(kernel.width % 2 == 1);
@@ -209,9 +269,48 @@ static void _convolveImageVert(
   assert(imgout->ncols >= imgin->ncols);
   assert(imgout->nrows >= imgin->nrows);
 
-  /* For each column, do ... */
+#ifdef _OPENACC
+  /* GPU version: Parallelize over columns - each column is independent */
+  /* Copy image and kernel data to GPU */
+  /* copyin: input image (read-only), copy: output image (read-write) */
+  /* OpenACC runtime optimizes: if data already present from parent data region, no copy occurs */
+#pragma acc parallel loop copyin(imgin_data[0:ncols*nrows], \
+                                 kernel_data[0:kernel_width], \
+                                 kernel_width, radius) \
+                                 copy(imgout_data[0:ncols*nrows]) \
+    private(i, j, k)
   for (i = 0 ; i < ncols ; i++)  {
 
+    /* Zero topmost rows */
+    for (j = 0 ; j < radius ; j++)  {
+      imgout_data[j * ncols + i] = 0.0f;
+    }
+
+    /* Convolve middle rows with kernel */
+    /* Each row in this column can be processed independently */
+    for (j = radius ; j < nrows - radius ; j++)  {
+      register float sum = 0.0f;
+      /* Inner convolution loop - sequential reduction over kernel */
+      for (k = kernel_width - 1 ; k >= 0 ; k--)  {
+        int src_row = j - radius + (kernel_width - 1 - k);
+        int src_idx = src_row * ncols + i;
+        sum += imgin_data[src_idx] * kernel_data[k];
+      }
+      imgout_data[j * ncols + i] = sum;
+    }
+
+    /* Zero bottommost rows */
+    for (j = nrows - radius ; j < nrows ; j++)  {
+      imgout_data[j * ncols + i] = 0.0f;
+    }
+  }
+#else
+  /* CPU version: Original efficient pointer-based code */
+  float *ptrcol = imgin_data;
+  register float *ptrout = imgout_data, *ppp;
+  register float sum;
+
+  for (i = 0 ; i < ncols ; i++)  {
     /* Zero topmost rows */
     for (j = 0 ; j < radius ; j++)  {
       *ptrout = 0.0;
@@ -222,7 +321,7 @@ static void _convolveImageVert(
     for ( ; j < nrows - radius ; j++)  {
       ppp = ptrcol + ncols * (j - radius);
       sum = 0.0;
-      for (k = kernel.width-1 ; k >= 0 ; k--)  {
+      for (k = kernel_width - 1 ; k >= 0 ; k--)  {
         sum += *ppp * kernel.data[k];
         ppp += ncols;
       }
@@ -239,11 +338,19 @@ static void _convolveImageVert(
     ptrcol++;
     ptrout -= nrows * ncols - 1;
   }
+#endif
 }
 
 
 /*********************************************************************
  * _convolveSeparate
+ * 
+ * OpenACC-optimized: Creates a persistent GPU data region that:
+ * - Copies input image to GPU (copyin)
+ * - Creates temporary image on GPU (create)
+ * - Copies output image from GPU (copyout)
+ * This minimizes data movement between CPU and GPU by keeping
+ * all intermediate data on the GPU between the two convolution steps.
  */
 
 static void _convolveSeparate(
@@ -254,12 +361,58 @@ static void _convolveSeparate(
 {
   /* Create temporary image */
   _KLT_FloatImage tmpimg;
-  tmpimg = _KLTCreateFloatImage(imgin->ncols, imgin->nrows);
+  int ncols = imgin->ncols;
+  int nrows = imgin->nrows;
+  int img_size = ncols * nrows;
   
-  /* Do convolution */
-  _convolveImageHoriz(imgin, horiz_kernel, tmpimg);
+  tmpimg = _KLTCreateFloatImage(ncols, nrows);
+  
+#ifdef _OPENACC
+  /* GPU version: Extract kernel data to local arrays to avoid partial struct copy issue */
+  int i;
+  float horiz_kernel_data[MAX_KERNEL_WIDTH];
+  float vert_kernel_data[MAX_KERNEL_WIDTH];
+  int horiz_kernel_width = horiz_kernel.width;
+  int vert_kernel_width = vert_kernel.width;
+  
+  for (i = 0; i < horiz_kernel_width; i++)
+    horiz_kernel_data[i] = horiz_kernel.data[i];
+  for (i = 0; i < vert_kernel_width; i++)
+    vert_kernel_data[i] = vert_kernel.data[i];
+  
+  /* Create persistent GPU data region for all images */
+  /* copyin: input image data (read-only on GPU) */
+  /* create: temporary image data (read-write on GPU, stays on GPU) */
+  /* copyout: output image data (write-only on GPU, copied back to CPU) */
+#pragma acc data copyin(imgin->data[0:img_size], \
+                        horiz_kernel_data[0:horiz_kernel_width], \
+                        vert_kernel_data[0:vert_kernel_width], \
+                        horiz_kernel_width, vert_kernel_width) \
+                 create(tmpimg->data[0:img_size]) \
+                 copyout(imgout->data[0:img_size])
+  {
+    /* Create temporary kernel structs with local data for function calls */
+    /* Note: The functions will extract the data again, but this ensures */
+    /* the data region has the kernel data available */
+    ConvolutionKernel horiz_kernel_local = {horiz_kernel_width, {0}};
+    ConvolutionKernel vert_kernel_local = {vert_kernel_width, {0}};
+    for (i = 0; i < horiz_kernel_width; i++)
+      horiz_kernel_local.data[i] = horiz_kernel_data[i];
+    for (i = 0; i < vert_kernel_width; i++)
+      vert_kernel_local.data[i] = vert_kernel_data[i];
+    
+    /* Do horizontal convolution - input -> temp (both on GPU) */
+    _convolveImageHoriz(imgin, horiz_kernel_local, tmpimg);
 
+    /* Do vertical convolution - temp -> output (both on GPU) */
+    _convolveImageVert(tmpimg, vert_kernel_local, imgout);
+  }
+  /* Data region ends here - output is automatically copied back to CPU */
+#else
+  /* CPU version: Direct function calls with original kernels */
+  _convolveImageHoriz(imgin, horiz_kernel, tmpimg);
   _convolveImageVert(tmpimg, vert_kernel, imgout);
+#endif
 
   /* Free memory */
   _KLTFreeFloatImage(tmpimg);
@@ -312,6 +465,5 @@ void _KLTComputeSmoothedImage(
 
   _convolveSeparate(img, gauss_kernel, gauss_kernel, smooth);
 }
-
 
 
