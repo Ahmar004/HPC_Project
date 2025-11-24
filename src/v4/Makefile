@@ -1,5 +1,6 @@
 ###############################
 # Choose your favorite C compiler
+#CC = gcc
 CC = nvc
 
 ###############################
@@ -9,7 +10,9 @@ FLAG1 = -DNDEBUG
 ###############################
 # Add C flags here
 
-CFLAGS_CPU = -O3 $(FLAG1) $(FLAG2)
+######################################################################
+# Add C flags here.
+CFLAGS = -acc -cuda -O3 $(FLAG1) $(FLAG2)
 
 CFLAGS_GPU = -DGPU_CODE_ONLY -acc -cuda -O3 $(FLAG1) $(FLAG2)
 
@@ -43,17 +46,11 @@ example3_cpu: libklt_cpu.a
 	$(CC) -O3 $(CFLAGS_CPU) -o example3_cpu example3.c -L. -lklt_cpu $(LIB) -lm
 
 
-###############################
-# GPU RULES
-###############################
-lib_gpu:
-	$(CC) -c $(CFLAGS_GPU) $(ARCH)
-	rm -f libklt_gpu.a
-	ar ruv libklt_gpu.a $(ARCH:.c=.o)
-	rm -f *.o
+clean:
+	rm -f *.o *.a $(EXAMPLES:.c=) *.tar *.tar.gz libklt.a \
+	      cpu_outputs/feat*.ppm cpu_outputs/features.ft cpu_outputs/features.txt \
+			gpu_outputs/feat*.ppm gpu_outputs/features.ft gpu_outputs/features.txt
 
-example3_gpu: libklt_gpu.a
-	$(CC) $(CFLAGS_GPU) -o example3_gpu example3.c -L. -lklt_gpu $(LIB) -lm
 
 
 clean:
