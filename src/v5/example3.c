@@ -24,7 +24,7 @@ float RunOnCPU()
   KLT_TrackingContext tc;
   KLT_FeatureList fl;
   KLT_FeatureTable ft;
-  int nFeatures = 150, nFrames = 10;
+  int nFeatures = 150, nFrames = 30;
   int ncols, nrows;
   int i;
 
@@ -35,7 +35,7 @@ float RunOnCPU()
   tc->writeInternalImages = FALSE;
   tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
  
-  img1 = pgmReadFile("../../data/size3x/img0.pgm", NULL, &ncols, &nrows);
+  img1 = pgmReadFile("../../data/large/img0.pgm", NULL, &ncols, &nrows);
   img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
@@ -46,12 +46,12 @@ float RunOnCPU()
   clock_t start = clock();
 
   for (i = 1 ; i < nFrames ; i++)  {
-    sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
+    sprintf(fnamein, "../../data/large/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
     KLTStoreFeatureList(fl, ft, i);
     sprintf(fnameout, "cpu_outputs/feat%d.ppm", i);
-    KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
+    //KLTWriteFeatureListToPPM(fl, img2, ncols, nrows, fnameout);
   }
   // ==================== End Timer ====================
   clock_t end = clock();
@@ -78,7 +78,7 @@ float RunOnGPU()
   KLT_TrackingContext tc;
   KLT_FeatureList fl;
   KLT_FeatureTable ft;
-  int nFeatures = 150, nFrames = 10;
+  int nFeatures = 150, nFrames = 30;
   int ncols, nrows;
   int i;
 
@@ -89,7 +89,7 @@ float RunOnGPU()
   tc->writeInternalImages = FALSE;
   tc->affineConsistencyCheck = -1;  /* set this to 2 to turn on affine consistency check */
  
-  img1 = pgmReadFile("../../data/size3x/img0.pgm", NULL, &ncols, &nrows);
+  img1 = pgmReadFile("../../data/large/img0.pgm", NULL, &ncols, &nrows);
   img2 = (unsigned char *) malloc(ncols*nrows*sizeof(unsigned char));
 
   KLTSelectGoodFeatures(tc, img1, ncols, nrows, fl);
@@ -102,7 +102,7 @@ float RunOnGPU()
   // ==================== Start Timer ====================
   cudaEventRecord(start, 0);
   for (i = 1 ; i < nFrames ; i++)  {
-    sprintf(fnamein, "../../data/size3x/img%d.pgm", i);
+    sprintf(fnamein, "../../data/large/img%d.pgm", i);
     pgmReadFile(fnamein, img2, &ncols, &nrows);
     KLTTrackFeatures(tc, img1, img2, ncols, nrows, fl);
     KLTStoreFeatureList(fl, ft, i);
