@@ -25,39 +25,9 @@ typedef float *_FloatWindow;
  * _interpolate
  * 
  * Given a point (x,y) in an image, computes the bilinear interpolated 
- * gray-level value of the point in the image.
- * 
- * OpenACC-optimized: Inlined for GPU execution, uses array indexing
- * instead of pointer arithmetic for GPU compatibility.
+ * gray-level value of the point in the image.  
  */
 
-#ifdef _OPENACC
-/* GPU version: Inline function with array indexing */
-static inline float _interpolate(
-  float x, 
-  float y, 
-  float *img_data,
-  int ncols)
-{
-  int xt = (int) x;  /* coordinates of top-left corner */
-  int yt = (int) y;
-  float ax = x - xt;
-  float ay = y - yt;
-  int base_idx = yt * ncols + xt;
-
-  /* Bilinear interpolation using array indexing */
-  float v00 = img_data[base_idx];
-  float v10 = img_data[base_idx + 1];
-  float v01 = img_data[base_idx + ncols];
-  float v11 = img_data[base_idx + ncols + 1];
-
-  return ( (1-ax) * (1-ay) * v00 +
-           ax   * (1-ay) * v10 +
-           (1-ax) *   ay   * v01 +
-           ax   *   ay   * v11 );
-}
-#else
-/* CPU version: Original pointer-based code */
 static float _interpolate(
   float x, 
   float y, 
@@ -85,7 +55,6 @@ static float _interpolate(
            (1-ax) *   ay   * *(ptr+(img->ncols)) +
            ax   *   ay   * *(ptr+(img->ncols)+1) );
 }
-#endif
 
 
 /*********************************************************************
@@ -105,38 +74,16 @@ static void _computeIntensityDifference(
   _FloatWindow imgdiff)   /* output */
 {
   register int hw = width/2, hh = height/2;
-  register int i, j;
-  int ncols1 = img1->ncols, ncols2 = img2->ncols;
-  float *img1_data = img1->data;
-  float *img2_data = img2->data;
-
-#ifdef _OPENACC
-  /* GPU version: Use present clause - data should already be on GPU from parent data region */
-  /* Only copy small output window, not full images */
-#pragma acc parallel loop collapse(2) \
-    present(img1_data[0:img1->ncols*img1->nrows], \
-            img2_data[0:img2->ncols*img2->nrows]) \
-    copyin(x1, y1, x2, y2, hw, hh, ncols1, ncols2) \
-    copy(imgdiff[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float g1 = _interpolate(x1+i, y1+j, img1_data, ncols1);
-      float g2 = _interpolate(x2+i, y2+j, img2_data, ncols2);
-      imgdiff[idx] = g1 - g2;
-    }
-  }
-#else
-  /* CPU version: Original pointer-based code */
   float g1, g2;
+  register int i, j;
+
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, img1);
       g2 = _interpolate(x2+i, y2+j, img2);
       *imgdiff++ = g1 - g2;
     }
-#endif
 }
 
 
@@ -160,38 +107,10 @@ static void _computeGradientSum(
   _FloatWindow grady)      /*   " */
 {
   register int hw = width/2, hh = height/2;
-  register int i, j;
-  int ncols1 = gradx1->ncols, ncols2 = gradx2->ncols;
-  float *gradx1_data = gradx1->data;
-  float *grady1_data = grady1->data;
-  float *gradx2_data = gradx2->data;
-  float *grady2_data = grady2->data;
-
-#ifdef _OPENACC
-  /* GPU version: Use present clause - data should already be on GPU from parent data region */
-  /* Only copy small output windows, not full images */
-#pragma acc parallel loop collapse(2) \
-    present(gradx1_data[0:gradx1->ncols*gradx1->nrows], \
-            grady1_data[0:grady1->ncols*grady1->nrows], \
-            gradx2_data[0:gradx2->ncols*gradx2->nrows], \
-            grady2_data[0:grady2->ncols*grady2->nrows]) \
-    copyin(x1, y1, x2, y2, hw, hh, ncols1, ncols2) \
-    copy(gradx[0:width*height], grady[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float g1x = _interpolate(x1+i, y1+j, gradx1_data, ncols1);
-      float g2x = _interpolate(x2+i, y2+j, gradx2_data, ncols2);
-      gradx[idx] = g1x + g2x;
-      float g1y = _interpolate(x1+i, y1+j, grady1_data, ncols1);
-      float g2y = _interpolate(x2+i, y2+j, grady2_data, ncols2);
-      grady[idx] = g1y + g2y;
-    }
-  }
-#else
-  /* CPU version: Original pointer-based code */
   float g1, g2;
+  register int i, j;
+
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, gradx1);
@@ -201,7 +120,6 @@ static void _computeGradientSum(
       g2 = _interpolate(x2+i, y2+j, grady2);
       *grady++ = g1 + g2;
     }
-#endif
 }
 
 /*********************************************************************
@@ -221,64 +139,12 @@ static void _computeIntensityDifferenceLightingInsensitive(
   _FloatWindow imgdiff)   /* output */
 {
   register int hw = width/2, hh = height/2;
-  register int i, j;
-  int ncols1 = img1->ncols, ncols2 = img2->ncols;
-  float *img1_data = img1->data;
-  float *img2_data = img2->data;
-  
-#ifdef _OPENACC
-  /* GPU version: Parallelize nested loops with reduction for sums */
-  /* Use present clause - images should already be on GPU from parent data region */
-  float sum1 = 0, sum2 = 0;
-  float sum1_squared = 0, sum2_squared = 0;
-  float mean1, mean2, alpha, belta;
-  
-  /* First pass: compute sums (with reduction) */
-#pragma acc parallel loop collapse(2) reduction(+:sum1,sum2,sum1_squared,sum2_squared) \
-    present(img1_data[0:img1->ncols*img1->nrows], \
-            img2_data[0:img2->ncols*img2->nrows]) \
-    copyin(x1, y1, x2, y2, hw, hh, ncols1, ncols2) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      float g1 = _interpolate(x1+i, y1+j, img1_data, ncols1);
-      float g2 = _interpolate(x2+i, y2+j, img2_data, ncols2);
-      sum1 += g1;
-      sum2 += g2;
-      sum1_squared += g1*g1;
-      sum2_squared += g2*g2;
-    }
-  }
-  
-  /* Compute normalization parameters on CPU */
-  mean1 = sum1_squared/(width*height);
-  mean2 = sum2_squared/(width*height);
-  alpha = (float) sqrt(mean1/mean2);
-  mean1 = sum1/(width*height);
-  mean2 = sum2/(width*height);
-  belta = mean1 - alpha*mean2;
-
-  /* Second pass: compute normalized differences */
-#pragma acc parallel loop collapse(2) \
-    present(img1_data[0:img1->ncols*img1->nrows], \
-            img2_data[0:img2->ncols*img2->nrows]) \
-    copyin(x1, y1, x2, y2, hw, hh, ncols1, ncols2, alpha, belta) \
-    copy(imgdiff[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float g1 = _interpolate(x1+i, y1+j, img1_data, ncols1);
-      float g2 = _interpolate(x2+i, y2+j, img2_data, ncols2);
-      imgdiff[idx] = g1 - g2*alpha - belta;
-    }
-  }
-#else
-  /* CPU version: Original code */
   float g1, g2, sum1_squared = 0, sum2_squared = 0;
-  float sum1 = 0, sum2 = 0;
-  float mean1, mean2, alpha, belta;
+  register int i, j;
   
+  float sum1 = 0, sum2 = 0;
+  float mean1, mean2,alpha,belta;
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, img1);
@@ -287,20 +153,19 @@ static void _computeIntensityDifferenceLightingInsensitive(
       sum1_squared += g1*g1;
       sum2_squared += g2*g2;
    }
-  mean1 = sum1_squared/(width*height);
-  mean2 = sum2_squared/(width*height);
+  mean1=sum1_squared/(width*height);
+  mean2=sum2_squared/(width*height);
   alpha = (float) sqrt(mean1/mean2);
-  mean1 = sum1/(width*height);
-  mean2 = sum2/(width*height);
-  belta = mean1 - alpha*mean2;
+  mean1=sum1/(width*height);
+  mean2=sum2/(width*height);
+  belta = mean1-alpha*mean2;
 
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, img1);
       g2 = _interpolate(x2+i, y2+j, img2);
-      *imgdiff++ = g1 - g2*alpha - belta;
-    }
-#endif
+      *imgdiff++ = g1- g2*alpha-belta;
+    } 
 }
 
 
@@ -327,77 +192,22 @@ static void _computeGradientSumLightingInsensitive(
   _FloatWindow grady)      /*   " */
 {
   register int hw = width/2, hh = height/2;
-  register int i, j;
-  int ncols1 = img1->ncols, ncols2 = img2->ncols;
-  float *img1_data = img1->data;
-  float *img2_data = img2->data;
-  float *gradx1_data = gradx1->data;
-  float *grady1_data = grady1->data;
-  float *gradx2_data = gradx2->data;
-  float *grady2_data = grady2->data;
-  
-#ifdef _OPENACC
-  /* GPU version: Parallelize nested loops with reduction for sums */
-  /* Use present clause - images should already be on GPU from parent data region */
-  float sum1_squared = 0, sum2_squared = 0;
-  float mean1, mean2, alpha;
-  
-  /* First pass: compute sums (with reduction) */
-#pragma acc parallel loop collapse(2) reduction(+:sum1_squared,sum2_squared) \
-    present(img1_data[0:img1->ncols*img1->nrows], \
-            img2_data[0:img2->ncols*img2->nrows]) \
-    copyin(x1, y1, x2, y2, hw, hh, ncols1, ncols2) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      float g1 = _interpolate(x1+i, y1+j, img1_data, ncols1);
-      float g2 = _interpolate(x2+i, y2+j, img2_data, ncols2);
-      sum1_squared += g1;
-      sum2_squared += g2;
-    }
-  }
-  
-  /* Compute normalization parameter on CPU */
-  mean1 = sum1_squared/(width*height);
-  mean2 = sum2_squared/(width*height);
-  alpha = (float) sqrt(mean1/mean2);
-  
-  /* Second pass: compute normalized gradients */
-#pragma acc parallel loop collapse(2) \
-    present(gradx1_data[0:gradx1->ncols*gradx1->nrows], \
-            grady1_data[0:grady1->ncols*grady1->nrows], \
-            gradx2_data[0:gradx2->ncols*gradx2->nrows], \
-            grady2_data[0:grady2->ncols*grady2->nrows]) \
-    copyin(x1, y1, x2, y2, hw, hh, ncols1, ncols2, alpha) \
-    copy(gradx[0:width*height], grady[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float g1x = _interpolate(x1+i, y1+j, gradx1_data, ncols1);
-      float g2x = _interpolate(x2+i, y2+j, gradx2_data, ncols2);
-      gradx[idx] = g1x + g2x*alpha;
-      float g1y = _interpolate(x1+i, y1+j, grady1_data, ncols1);
-      float g2y = _interpolate(x2+i, y2+j, grady2_data, ncols2);
-      grady[idx] = g1y + g2y*alpha;
-    }
-  }
-#else
-  /* CPU version: Original code */
   float g1, g2, sum1_squared = 0, sum2_squared = 0;
-  float mean1, mean2, alpha;
+  register int i, j;
   
+  float sum1 = 0, sum2 = 0;
+  float mean1, mean2, alpha;
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, img1);
       g2 = _interpolate(x2+i, y2+j, img2);
-      sum1_squared += g1;
-      sum2_squared += g2;
+      sum1_squared += g1;    sum2_squared += g2;
     }
   mean1 = sum1_squared/(width*height);
   mean2 = sum2_squared/(width*height);
   alpha = (float) sqrt(mean1/mean2);
   
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, gradx1);
@@ -405,9 +215,8 @@ static void _computeGradientSumLightingInsensitive(
       *gradx++ = g1 + g2*alpha;
       g1 = _interpolate(x1+i, y1+j, grady1);
       g2 = _interpolate(x2+i, y2+j, grady2);
-      *grady++ = g1 + g2*alpha;
-    }
-#endif
+      *grady++ = g1+ g2*alpha;
+    }  
 }
 
 /*********************************************************************
@@ -605,26 +414,6 @@ static int _trackFeature(
   gradx   = _allocateFloatWindow(width, height);
   grady   = _allocateFloatWindow(width, height);
 
-#ifdef _OPENACC
-  /* Create persistent GPU data region for images - copy once, use many times */
-  /* This avoids copying full images on every function call in the iteration loop */
-  int img1_size = img1->ncols * img1->nrows;
-  int img2_size = img2->ncols * img2->nrows;
-  int grad1_size = gradx1->ncols * gradx1->nrows;
-  int grad2_size = gradx2->ncols * gradx2->nrows;
-  
-#pragma acc data copyin(img1->data[0:img1_size], \
-                        img2->data[0:img2_size], \
-                        gradx1->data[0:grad1_size], \
-                        grady1->data[0:grad1_size], \
-                        gradx2->data[0:grad2_size], \
-                        grady2->data[0:grad2_size]) \
-                 create(imgdiff[0:width*height], \
-                        gradx[0:width*height], \
-                        grady[0:width*height])
-  {
-#endif
-
   /* Iteratively update the window position */
   do  {
 
@@ -683,10 +472,6 @@ static int _trackFeature(
     if (_sumAbsFloatWindow(imgdiff, width, height)/(width*height) > max_residue) 
       status = KLT_LARGE_RESIDUE;
   }
-
-#ifdef _OPENACC
-  } /* End of GPU data region */
-#endif
 
   /* Free memory */
   free(imgdiff);  free(gradx);  free(grady);
@@ -833,30 +618,9 @@ static void _am_getGradientWinAffine(
 {
   register int hw = width/2, hh = height/2;
   register int i, j;
-  int ncols = in_gradx->ncols;
-  float *gradx_data = in_gradx->data;
-  float *grady_data = in_grady->data;
- 
-#ifdef _OPENACC
-  /* GPU version: Parallelize nested loops */
-#pragma acc parallel loop collapse(2) \
-    copyin(gradx_data[0:in_gradx->ncols*in_gradx->nrows], \
-           grady_data[0:in_grady->ncols*in_grady->nrows], \
-           x, y, Axx, Ayx, Axy, Ayy, hw, hh, ncols) \
-    copy(out_gradx[0:width*height], out_grady[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float mi = Axx * i + Axy * j;
-      float mj = Ayx * i + Ayy * j;
-      out_gradx[idx] = _interpolate(x+mi, y+mj, gradx_data, ncols);
-      out_grady[idx] = _interpolate(x+mi, y+mj, grady_data, ncols);
-    }
-  }
-#else
-  /* CPU version: Original code */
   float mi, mj;
+ 
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       mi = Axx * i + Axy * j;
@@ -864,7 +628,7 @@ static void _am_getGradientWinAffine(
       *out_gradx++ = _interpolate(x+mi, y+mj, in_gradx);
       *out_grady++ = _interpolate(x+mi, y+mj, in_grady);
     }
-#endif
+  
 }
 
 /*********************************************************************
@@ -882,34 +646,15 @@ static void _am_computeAffineMappedImage(
 {
   register int hw = width/2, hh = height/2;
   register int i, j;
-  int ncols = img->ncols;
-  float *img_data = img->data;
-
-#ifdef _OPENACC
-  /* GPU version: Parallelize nested loops */
-#pragma acc parallel loop collapse(2) \
-    copyin(img_data[0:img->ncols*img->nrows], \
-           x, y, Axx, Ayx, Axy, Ayy, hw, hh, ncols) \
-    copy(imgdiff[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float mi = Axx * i + Axy * j;
-      float mj = Ayx * i + Ayy * j;
-      imgdiff[idx] = _interpolate(x+mi, y+mj, img_data, ncols);
-    }
-  }
-#else
-  /* CPU version: Original code */
   float mi, mj;
+
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       mi = Axx * i + Axy * j;
       mj = Ayx * i + Ayy * j;
       *imgdiff++ = _interpolate(x+mi, y+mj, img);
     }
-#endif
 }
 
 
@@ -962,33 +707,11 @@ static void _am_computeIntensityDifferenceAffine(
 						 _FloatWindow imgdiff)   /* output */
 {
   register int hw = width/2, hh = height/2;
-  register int i, j;
-  int ncols1 = img1->ncols, ncols2 = img2->ncols;
-  float *img1_data = img1->data;
-  float *img2_data = img2->data;
-
-#ifdef _OPENACC
-  /* GPU version: Parallelize nested loops */
-#pragma acc parallel loop collapse(2) \
-    copyin(img1_data[0:img1->ncols*img1->nrows], \
-           img2_data[0:img2->ncols*img2->nrows], \
-           x1, y1, x2, y2, Axx, Ayx, Axy, Ayy, hw, hh, ncols1, ncols2) \
-    copy(imgdiff[0:width*height]) \
-    private(i, j)
-  for (j = -hh ; j <= hh ; j++) {
-    for (i = -hw ; i <= hw ; i++)  {
-      int idx = (j + hh) * width + (i + hw);
-      float g1 = _interpolate(x1+i, y1+j, img1_data, ncols1);
-      float mi = Axx * i + Axy * j;
-      float mj = Ayx * i + Ayy * j;
-      float g2 = _interpolate(x2+mi, y2+mj, img2_data, ncols2);
-      imgdiff[idx] = g1 - g2;
-    }
-  }
-#else
-  /* CPU version: Original code */
   float g1, g2;
+  register int i, j;
   float mi, mj;
+
+  /* Compute values */
   for (j = -hh ; j <= hh ; j++)
     for (i = -hw ; i <= hw ; i++)  {
       g1 = _interpolate(x1+i, y1+j, img1);
@@ -997,7 +720,6 @@ static void _am_computeIntensityDifferenceAffine(
       g2 = _interpolate(x2+mi, y2+mj, img2);
       *imgdiff++ = g1 - g2;
     }
-#endif
 }
 
 /*********************************************************************
@@ -1805,4 +1527,5 @@ void KLTTrackFeatures(
 	}
 
 }
+
 
